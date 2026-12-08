@@ -17,3 +17,15 @@ English, Spanish and French. It picks your phone's language and you can change i
 - the [UK government](https://www.gov.uk/government/statistics/weekly-road-fuel-prices) weekly road fuel prices
 
 Prices for other countries are estimates, scaled against those real figures. Your own price in the app always wins.
+
+## Affiliate links
+
+Hotel, hostel and tour links are affiliate-ready. Once a program approves you, paste your ID into the `AFF` block near the top of the script in `index.html`:
+
+| Key | Where to get it | What it does |
+|---|---|---|
+| `booking` | Booking.com Affiliate Partner Programme (your `aid`) | adds `aid=` to every "Hotels 8+" link |
+| `awin` + `hostelworldAwin` | Awin: your publisher ID, and Hostelworld's advertiser ID | routes "Hostels" links through Awin |
+| `gyg` | GetYourGuide Partner Programme (`partner_id`) | adds a "Tours" button to every stop |
+
+While every ID is empty the links are plain and the disclosure line stays hidden. As soon as one is filled in, the "Some links earn us a small commission" line shows at the bottom of the itinerary.
