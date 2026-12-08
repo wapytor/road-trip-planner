@@ -651,23 +651,29 @@ const E=encodeURIComponent,NAVN={google:"Google Maps",apple:"Apple Maps",waze:"W
 const dir=(a,b)=>PR.nav==="waze"?`https://waze.com/ul?q=${E(b)}&navigate=yes`:PR.nav==="apple"?`https://maps.apple.com/?${a?`saddr=${E(a)}&`:""}daddr=${E(b)}&dirflg=d`:`https://www.google.com/maps/dir/?api=1${a?`&origin=${E(a)}`:""}&destination=${E(b)}&travelmode=driving`;
 const mapq=q=>PR.nav==="waze"?`https://waze.com/ul?q=${E(q)}`:PR.nav==="apple"?`https://maps.apple.com/?q=${E(q)}`:`https://www.google.com/maps/search/${E(q)}`;
 /* map */
+/* Map background (sea colour + hatch lines) is painted into a bitmap: phone "force dark" modes recolour SVG strokes but leave dark images alone. */
+let MBC={k:"",u:""};
+function mapBg(W,H,bg,L){const k=W+"|"+H+"|"+bg+"|"+L.map(x=>x.join(",")).join(";");
+  if(MBC.k!==k){const r=Math.min(3,window.devicePixelRatio||1),c=document.createElement("canvas");c.width=Math.max(1,Math.round(W*r));c.height=Math.max(1,Math.round(H*r));const x=c.getContext("2d");
+    x.scale(r,r);x.fillStyle=bg;x.fillRect(0,0,W,H);x.lineCap="round";x.lineJoin="round";for(const[d,col,w]of L){x.strokeStyle=col;x.lineWidth=w;x.stroke(new Path2D(d))}MBC={k,u:c.toDataURL("image/png")}}
+  return`<image href="${MBC.u}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`}
 function drawMap(){const svg=$("map");if(!svg)return;const W=svg.clientWidth||390,H=svg.clientHeight||300;const cs=getComputedStyle(document.body),v=n=>cs.getPropertyValue(n).trim();
   const night=document.body.classList.contains("night");const r=route();const pts=r.map(s=>ll(s));const ok=pts.filter(Boolean);
-  let out=`<rect width="${W}" height="${H}" fill="${v("--map")}"/>`;
+  const bgL=[];let out="";
   for(let i=0;i<9;i++){let d="";for(let x=-10;x<=W+10;x+=20){const y=H*.12+i*H*.11+Math.sin(x/(night?400:70)+i*1.7)*(night?4:12)+Math.sin(x/31+i)*(night?0:4);d+=(x<0?"M":"L")+x+" "+y.toFixed(1)}
-    out+=`<path d="${d}" fill="none" stroke="${v("--deco")}" stroke-width="${night?(i%3?1:2.5):1}"/>`}
-  if(night)for(let i=0;i<7;i++){const x=W*(i+.5)/7+Math.sin(i*3)*18;out+=`<path d="M${x} 0 L${x+Math.sin(i)*14} ${H*.5} L${x-Math.sin(i*2)*10} ${H}" fill="none" stroke="${v("--deco")}" stroke-width="${i%2?1:2.5}"/>`}
-  if(ok.length<2){const mm=$("mapmsg");if(!empty()){mm.hidden=true;svg.innerHTML=out;return}mm.hidden=false;const cx=W/2,cy=Math.min(H*.56,H-60),big=W<520?26:34;mm.style.top=Math.max(8,cy-(W<520?40:48))+"px";
+    bgL.push([d,v("--deco"),night?(i%3?1:2.5):1])}
+  if(night)for(let i=0;i<7;i++){const x=W*(i+.5)/7+Math.sin(i*3)*18;bgL.push([`M${x} 0 L${x+Math.sin(i)*14} ${H*.5} L${x-Math.sin(i*2)*10} ${H}`,v("--deco"),i%2?1:2.5])}
+  if(ok.length<2){const mm=$("mapmsg");if(!empty()){mm.hidden=true;svg.innerHTML=mapBg(W,H,v("--map"),bgL)+out;return}mm.hidden=false;const cx=W/2,cy=Math.min(H*.56,H-60),big=W<520?26:34;mm.style.top=Math.max(8,cy-(W<520?40:48))+"px";
     out+=`<path d="M${cx-W*.34} ${cy+46} C ${cx-W*.2} ${cy+10}, ${cx-W*.05} ${cy+70}, ${cx+W*.08} ${cy+34} S ${cx+W*.26} ${cy+12}, ${cx+W*.34} ${cy+40}" fill="none" stroke="${v("--acc")}" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity=".7"/>
       <circle cx="${cx-W*.34}" cy="${cy+46}" r="5" fill="${v("--map")}" stroke="${v("--ink")}" stroke-width="2"/><rect x="${cx+W*.34-6}" y="${cy+34}" width="12" height="12" fill="${v("--ink")}"/>
       `;
-    svg.innerHTML=out;return}
+    svg.innerHTML=mapBg(W,H,v("--map"),bgL)+out;return}
   $("mapmsg").hidden=true;const ext=[...ok];for(let i=1;i<r.length;i++){const l=leg(r[i-1],r[i]);if(l&&l.g)ext.push(...l.g)}const la=ext.map(p=>p[0]),lo=ext.map(p=>p[1]);const lat0=(Math.min(...la)+Math.max(...la))/2,c=Math.cos(lat0*Math.PI/180);
   const top=Math.min(110,H*.36)+0,bot=26,side=34;const mx=Math.min(...lo),Mx=Math.max(...lo),my=Math.min(...la),My=Math.max(...la);
   const k=Math.min((W-side*2)/Math.max((Mx-mx)*c,.05),(H-top-bot)/Math.max(My-my,.05));
   const ox=(W-(Mx-mx)*c*k)/2,oy=top+((H-top-bot)-(My-my)*k)/2;const P=p=>[ox+(p[1]-mx)*c*k,oy+(My-p[0])*k];
   const step=(My-my)>14?5:(My-my)>5?2:1;for(let Lt=Math.ceil((my-3)/step)*step;Lt<=My+3;Lt+=step){const y=oy+(My-Lt)*k;if(y<8||y>H-4)continue;
-    out+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${v("--grat")}"/>`;if(!night)out+=`<text x="8" y="${y-4}" font-size="10" fill="${v("--mut")}" font-family="${v("--fc")}">${Math.abs(Lt)}° ${Lt>=0?"N":"S"}</text>`}
+    bgL.push([`M0 ${y} L${W} ${y}`,v("--grat"),1]);if(!night)out+=`<text x="8" y="${y-4}" font-size="10" fill="${v("--mut")}" font-family="${v("--fc")}">${Math.abs(Lt)}° ${Lt>=0?"N":"S"}</text>`}
   const xy=r.map(s=>ll(s)?P(ll(s)):null);const w=where();
   const lp=i=>{const l=leg(r[i-1],r[i]);return l&&l.g&&l.g.length>1?l.g.map(P):[xy[i-1],xy[i]]};
   const seg=(pts,col,sw)=>`<path d="M${pts.map(q=>q[0].toFixed(1)+" "+q[1].toFixed(1)).join("L")}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -690,7 +696,7 @@ function drawMap(){const svg=$("map");if(!svg)return;const W=svg.clientWidth||39
   if(!w.pre&&!w.post&&xy[w.i]){const p=xy[w.i];out+=`<circle cx="${p[0]}" cy="${p[1]}" r="15" fill="${v("--you")}" opacity=".2"/><circle cx="${p[0]}" cy="${p[1]}" r="6.5" fill="${v("--you")}" stroke="#fff" stroke-width="2.5"/>`}
   const pxKm=k/111.2*(T.units==="mi"?1.609:1);let len=[50,100,200,500,1000,2000].find(n=>n*pxKm>=46)||2000;const sbL=len*pxKm,sx=W-side-sbL,sy=H-12;
   out+=`<g stroke="${v("--lab")}" stroke-width="2"><line x1="${sx}" x2="${sx+sbL}" y1="${sy}" y2="${sy}"/><line x1="${sx}" x2="${sx}" y1="${sy-4}" y2="${sy+4}"/><line x1="${sx+sbL}" x2="${sx+sbL}" y1="${sy-4}" y2="${sy+4}"/></g><text x="${sx-6}" y="${sy+4}" text-anchor="end" font-size="10" fill="${v("--lab")}" font-family="${v("--fc")}">${len} ${T.units}</text>`;
-  svg.innerHTML=out}
+  svg.innerHTML=mapBg(W,H,v("--map"),bgL)+out}
 /* itinerary */
 const TICK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 const PEAK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 20l6-14 4 8 3-5 5 11z"/></svg>';
