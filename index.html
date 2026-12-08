@@ -177,6 +177,7 @@ input[type=text],input[type=date],input[type=number],select{width:100%;font:16px
 .btn:disabled{opacity:.5;cursor:wait}
 #status{min-height:22px;font-size:14px;color:var(--mut);margin-top:8px}
 .note{font-size:13px;color:var(--mut)}
+.map{position:relative}.mapmsg{position:absolute;left:16px;right:16px;text-align:center;pointer-events:none}.mapmsg b{display:block;font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1.15;color:var(--ink)}.mapmsg span{display:block;margin-top:4px;font-size:13px;color:var(--mut)}@media(min-width:520px){.mapmsg b{font-size:34px}.mapmsg span{font-size:14px}}
 .kofi{display:flex;align-items:center;gap:12px;margin-top:18px;padding:14px;border-radius:calc(var(--r) + 6px);background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:transform .15s,border-color .15s}.kofi:hover,.kofi:focus-visible{border-color:var(--acc);transform:translateY(-1px)}.kofi:active{transform:none}.kc{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}.kt{flex:1;min-width:0}.kt b{display:block;font-size:15px}.kt small{display:block;color:var(--mut);font-size:12.5px;line-height:1.35;margin-top:2px}.kg{flex:none;font-size:13px;font-weight:700;color:#fff;background:var(--acc);padding:8px 12px;border-radius:999px}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
@@ -186,7 +187,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 </head>
 <body class="day">
 <header class="hd">
-  <div class="map"><svg id="map" role="img" aria-label="Route map"></svg></div>
+  <div class="map"><svg id="map" role="img" aria-label="Route map"></svg><div class="mapmsg" id="mapmsg" hidden><b>Plan your next trip</b><span>Your route shows up here</span></div></div>
   <div class="bar">
     <div class="tt"><h1 id="title">Road trip</h1><p id="dates"></p></div>
     <div class="ctl">
@@ -656,13 +657,12 @@ function drawMap(){const svg=$("map");if(!svg)return;const W=svg.clientWidth||39
   for(let i=0;i<9;i++){let d="";for(let x=-10;x<=W+10;x+=20){const y=H*.12+i*H*.11+Math.sin(x/(night?400:70)+i*1.7)*(night?4:12)+Math.sin(x/31+i)*(night?0:4);d+=(x<0?"M":"L")+x+" "+y.toFixed(1)}
     out+=`<path d="${d}" fill="none" stroke="${v("--deco")}" stroke-width="${night?(i%3?1:2.5):1}"/>`}
   if(night)for(let i=0;i<7;i++){const x=W*(i+.5)/7+Math.sin(i*3)*18;out+=`<path d="M${x} 0 L${x+Math.sin(i)*14} ${H*.5} L${x-Math.sin(i*2)*10} ${H}" fill="none" stroke="${v("--deco")}" stroke-width="${i%2?1:2.5}"/>`}
-  if(ok.length<2){if(!empty()){svg.innerHTML=out;return}const cx=W/2,cy=Math.min(H*.56,H-60),big=W<520?26:34;
+  if(ok.length<2){const mm=$("mapmsg");if(!empty()){mm.hidden=true;svg.innerHTML=out;return}mm.hidden=false;const cx=W/2,cy=Math.min(H*.56,H-60),big=W<520?26:34;mm.style.top=Math.max(8,cy-(W<520?40:48))+"px";
     out+=`<path d="M${cx-W*.34} ${cy+46} C ${cx-W*.2} ${cy+10}, ${cx-W*.05} ${cy+70}, ${cx+W*.08} ${cy+34} S ${cx+W*.26} ${cy+12}, ${cx+W*.34} ${cy+40}" fill="none" stroke="${v("--acc")}" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity=".7"/>
       <circle cx="${cx-W*.34}" cy="${cy+46}" r="5" fill="${v("--map")}" stroke="${v("--ink")}" stroke-width="2"/><rect x="${cx+W*.34-6}" y="${cy+34}" width="12" height="12" fill="${v("--ink")}"/>
-      <text fill="${v("--map")}" stroke="${v("--map")}" stroke-width="6" stroke-linejoin="round" aria-hidden="true" x="${cx}" y="${cy-8}" text-anchor="middle" font-size="${big}" font-weight="800" fill="${v("--ink")}" font-family="${v("--f")}" letter-spacing="-.5">${esc(L("Plan your next trip"))}</text><text x="${cx}" y="${cy-8}" text-anchor="middle" font-size="${big}" font-weight="800" fill="${v("--ink")}" font-family="${v("--f")}" letter-spacing="-.5">${esc(L("Plan your next trip"))}</text>
-      <text fill="${v("--map")}" stroke="${v("--map")}" stroke-width="4" stroke-linejoin="round" aria-hidden="true" x="${cx}" y="${cy+16}" text-anchor="middle" font-size="${W<520?13:14}" fill="${v("--mut")}" font-family="${v("--f")}">${esc(L("Your route shows up here"))}</text><text x="${cx}" y="${cy+16}" text-anchor="middle" font-size="${W<520?13:14}" fill="${v("--mut")}" font-family="${v("--f")}">${esc(L("Your route shows up here"))}</text>`;
+      `;
     svg.innerHTML=out;return}
-  const ext=[...ok];for(let i=1;i<r.length;i++){const l=leg(r[i-1],r[i]);if(l&&l.g)ext.push(...l.g)}const la=ext.map(p=>p[0]),lo=ext.map(p=>p[1]);const lat0=(Math.min(...la)+Math.max(...la))/2,c=Math.cos(lat0*Math.PI/180);
+  $("mapmsg").hidden=true;const ext=[...ok];for(let i=1;i<r.length;i++){const l=leg(r[i-1],r[i]);if(l&&l.g)ext.push(...l.g)}const la=ext.map(p=>p[0]),lo=ext.map(p=>p[1]);const lat0=(Math.min(...la)+Math.max(...la))/2,c=Math.cos(lat0*Math.PI/180);
   const top=Math.min(110,H*.36)+0,bot=26,side=34;const mx=Math.min(...lo),Mx=Math.max(...lo),my=Math.min(...la),My=Math.max(...la);
   const k=Math.min((W-side*2)/Math.max((Mx-mx)*c,.05),(H-top-bot)/Math.max(My-my,.05));
   const ox=(W-(Mx-mx)*c*k)/2,oy=top+((H-top-bot)-(My-my)*k)/2;const P=p=>[ox+(p[1]-mx)*c*k,oy+(My-p[0])*k];
@@ -685,7 +685,7 @@ function drawMap(){const svg=$("map");if(!svg)return;const W=svg.clientWidth||39
       if(b[0]<2||b[2]>W-2)continue;if(!boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1])){best={anc,y,b};break find}}
     if(!best){const anc=p[0]>W*.6?"end":"start";best={anc,y:p[1]+4,b:[0,0,0,0]}}
     boxes.push(best.b);
-    labs+=`<text fill="${v("--map")}" stroke="${v("--map")}" stroke-width="3" stroke-linejoin="round" aria-hidden="true" x="${p[0]+(best.anc==="end"?-9:9)}" y="${best.y}" text-anchor="${best.anc}" font-size="${fs}" font-weight="600" fill="${v("--lab")}" font-family="${v("--fc")}">${esc(nm)}</text><text x="${p[0]+(best.anc==="end"?-9:9)}" y="${best.y}" text-anchor="${best.anc}" font-size="${fs}" font-weight="600" fill="${v("--lab")}" font-family="${v("--fc")}">${esc(nm)}</text>`});
+    labs+=`<text x="${p[0]+(best.anc==="end"?-9:9)}" y="${best.y}" text-anchor="${best.anc}" font-size="${fs}" font-weight="600" fill="${v("--lab")}" font-family="${v("--fc")}" style="text-shadow:0 0 3px ${v("--map")},0 0 2px ${v("--map")},0 0 1px ${v("--map")}">${esc(nm)}</text>`});
   out+=labs+hits;
   if(!w.pre&&!w.post&&xy[w.i]){const p=xy[w.i];out+=`<circle cx="${p[0]}" cy="${p[1]}" r="15" fill="${v("--you")}" opacity=".2"/><circle cx="${p[0]}" cy="${p[1]}" r="6.5" fill="${v("--you")}" stroke="#fff" stroke-width="2.5"/>`}
   const pxKm=k/111.2*(T.units==="mi"?1.609:1);let len=[50,100,200,500,1000,2000].find(n=>n*pxKm>=46)||2000;const sbL=len*pxKm,sx=W-side-sbL,sy=H-12;
