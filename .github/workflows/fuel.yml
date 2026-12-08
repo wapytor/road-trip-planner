@@ -1,0 +1,28 @@
+name: Update fuel prices
+
+on:
+  schedule:
+    - cron: "30 6 * * 3"   # Wednesdays 06:30 UTC, after EIA (Mon/Tue), UK (Mon/Tue) and EU (Mon/Tue) publish
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fuel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install xlrd openpyxl
+      - run: python scripts/build_fuel.py fuel.json
+      - name: Commit if prices changed
+        run: |
+          if git diff --quiet -- fuel.json; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fuel.json
+          git commit -m "Weekly fuel prices $(date -u +%F)"
+          git push
