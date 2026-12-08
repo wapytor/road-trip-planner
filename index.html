@@ -92,6 +92,10 @@ ul{margin:0;padding:0;list-style:none}
 .fcx{margin-top:12px}.fcl{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .fcl div{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto auto 4.6em;gap:10px;align-items:baseline;padding:8px 12px;border-top:1px solid var(--line);font-size:14px}.fcl div:first-child{border-top:0}
 .fcl span:first-child{font-weight:600}.fcl span:nth-child(2){color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fcl span:nth-child(4){color:var(--mut)}.fcl span:last-child{text-align:right;color:var(--mut);font-size:13px}
+.acl{position:absolute;z-index:60;margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 12px 32px rgba(0,0,0,.2);max-height:min(320px,45vh);overflow:auto}
+.acl li{display:flex;flex-direction:column;gap:1px;padding:10px 12px;border-radius:calc(var(--r) - 4px);cursor:pointer;line-height:1.3}
+.acl li b{font-weight:600;font-size:15px;color:var(--ink)}.acl li small{color:var(--mut);font-size:13px}
+.acl li[aria-selected="true"],.acl li:hover{background:var(--soft)}
 .rs{margin-top:14px}
 .rsb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;border:1px dashed var(--mapb);border-radius:var(--r);background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .rsb:disabled{opacity:.7;cursor:progress}.rsb svg{flex:none}
@@ -255,6 +259,10 @@ const KB={
 "oklahoma city":{ll:[35.47,-97.52],w:2,hw:"oklahoma-city",why:"Two nights: it's a solid break in the long drive home with a couple of big sights.",todo:["Oklahoma City National Memorial & Museum","First Americans Museum","Bricktown canal and Scissortail Park","Route 66: Pops in Arcadia (giant soda bottle) and the Round Barn"],near:[["Tulsa","1.5 hrs","Gathering Place park and the Greenwood Rising history center"],["Wichita Mountains Wildlife Refuge","1.5 hrs","Bison, longhorns, Mount Scott drive"]]},
 "st louis":{ll:[38.63,-90.20],w:3,hw:"st-louis",why:"Three nights to wind down with the Arch, City Museum and a lot of free stuff.",todo:["Gateway Arch tram ride to the top (book a time slot)","City Museum: the weirdest playground you'll ever crawl through, adults included","Forest Park: free zoo, art museum and history museum","The Hill for toasted ravioli, then Ted Drewes frozen custard","Anheuser-Busch brewery tour"],near:[["Elephant Rocks & Johnson's Shut-Ins","2 hrs","Giant granite boulders and natural water slides"],["Hannibal, MO","2 hrs","Mark Twain's hometown on the Mississippi"]]}};
 KB["st. louis"]=KB["st louis"];KB["kc"]=KB["kansas city"];KB["slc"]=KB["salt lake city"];KB["okc"]=KB["oklahoma city"];KB["jackson"]=KB["jackson hole"];KB["grand canyon national park"]=KB["grand canyon"];KB["albuquerque"]=KB["albuquerque"];KB["alberquque"]=KB["albuquerque"];
+const REGION=(()=>{try{const l=navigator.language||"en-US",m=l.match(/-([A-Z]{2})\b/);if(m)return m[1];return new Intl.Locale(l).maximize().region||"US"}catch(e){return"US"}})();
+const DEFU=["US","GB","LR","GU","VI","AS","MP","PR"].includes(REGION)?"mi":"km";
+const DEFT=["US","LR","BS","BZ","KY","PW","FM","MH","GU","VI","AS","MP","PR"].includes(REGION)?"f":"c";
+const DEFE=REGION==="US"||REGION==="LR"?"us":REGION==="GB"?"uk":["JP","IN","BR","MX","AR","CO","PH","ID","TH","KR","CL","PE","VE","EC","BO","PY","UY","BD","LK","NP","PK"].includes(REGION)?"kml":"l100";
 const BLANK={v:2,start:"",end:"",from:"",loop:true,to:"",style:"Mix",ints:[],units:"mi",stops:[]};
 const SEED={v:1,start:"2027-08-08",end:"2027-09-03",from:"Indianapolis",loop:true,to:"Indianapolis",style:"Mix",ints:["Hiking","Food","Scenic drives"],units:"mi",
   stops:["Kansas City","Denver","Jackson Hole","Salt Lake City","Grand Canyon","Albuquerque","Oklahoma City","St Louis"].map(n=>({name:n}))};
@@ -274,7 +282,7 @@ let T;try{T=JSON.parse(localStorage.getItem("rtp.trip"))}catch(e){}
 if(!T||!T.stops)T=structuredClone(BLANK);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
 const empty=()=>!T.stops.some(s=>s.name&&s.name.trim())||!T.start||!T.end||!String(T.from||"").trim()||days(T.start,T.end)<1;
-T.units=T.units||"mi";
+BLANK.units=DEFU;SEED.units=DEFU;T.units=T.units||DEFU;
 let done={};try{done=JSON.parse(localStorage.getItem("rtp.done"))||{}}catch(e){}
 let pref="auto";try{pref=localStorage.getItem("rtp.theme")||"auto"}catch(e){}
 let openI=null,db=null,uid=null,saveT,sample=null;
@@ -284,19 +292,22 @@ const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="
 /* profile: one per device, used for every trip */
 const FX={USD:1,EUR:.92,GBP:.79,CAD:1.37,AUD:1.52,NZD:1.66,JPY:150,CNY:7.2,INR:84,MXN:18,BRL:5.5,CHF:.88,SEK:10.5,NOK:10.8,DKK:6.9,PLN:4,CZK:23,HUF:365,ISK:138,ZAR:18.5,SGD:1.34,HKD:7.8,THB:35,KRW:1380,IDR:15800,PHP:57,VND:25000,MYR:4.5,TRY:34,AED:3.67,ILS:3.7,CLP:950,COP:4100,PEN:3.75,MAD:10,EGP:48};
 const REG={US:"USD",GB:"GBP",CA:"CAD",AU:"AUD",NZ:"NZD",IE:"EUR",DE:"EUR",FR:"EUR",ES:"EUR",IT:"EUR",NL:"EUR",PT:"EUR",AT:"EUR",BE:"EUR",FI:"EUR",GR:"EUR",IN:"INR",JP:"JPY",ZA:"ZAR",MX:"MXN",BR:"BRL",SE:"SEK",NO:"NOK",DK:"DKK",CH:"CHF",PL:"PLN",SG:"SGD",KR:"KRW",TH:"THB",AE:"AED"};
-function guessHome(){try{const m=(navigator.language||"").match(/-([A-Z]{2})/);return(m&&REG[m[1]])||"USD"}catch(e){return"USD"}}
+const CCUR={AD:"EUR",AE:"AED",AF:"AFN",AG:"XCD",AI:"XCD",AL:"ALL",AM:"AMD",AO:"AOA",AR:"ARS",AS:"USD",AT:"EUR",AU:"AUD",AW:"AWG",AX:"EUR",AZ:"AZN",BA:"BAM",BB:"BBD",BD:"BDT",BE:"EUR",BF:"XOF",BG:"EUR",BH:"BHD",BI:"BIF",BJ:"XOF",BL:"EUR",BM:"BMD",BN:"BND",BO:"BOB",BQ:"USD",BR:"BRL",BS:"BSD",BT:"BTN",BW:"BWP",BY:"BYN",BZ:"BZD",CA:"CAD",CC:"AUD",CD:"CDF",CF:"XAF",CG:"XAF",CH:"CHF",CI:"XOF",CK:"NZD",CL:"CLP",CM:"XAF",CN:"CNY",CO:"COP",CR:"CRC",CU:"CUP",CV:"CVE",CX:"AUD",CY:"EUR",CZ:"CZK",DE:"EUR",DJ:"DJF",DK:"DKK",DM:"XCD",DO:"DOP",DZ:"DZD",EC:"USD",EE:"EUR",EG:"EGP",EH:"MAD",ER:"ERN",ES:"EUR",ET:"ETB",FI:"EUR",FJ:"FJD",FK:"FKP",FM:"USD",FO:"DKK",FR:"EUR",GA:"XAF",GB:"GBP",GD:"XCD",GE:"GEL",GF:"EUR",GG:"GBP",GH:"GHS",GI:"GIP",GL:"DKK",GM:"GMD",GN:"GNF",GP:"EUR",GQ:"XAF",GR:"EUR",GT:"GTQ",GU:"USD",GW:"XOF",GY:"GYD",HK:"HKD",HN:"HNL",HR:"EUR",HT:"HTG",HU:"HUF",ID:"IDR",IE:"EUR",IL:"ILS",IM:"GBP",IN:"INR",IO:"USD",IQ:"IQD",IR:"IRR",IS:"ISK",IT:"EUR",JE:"GBP",JM:"JMD",JO:"JOD",JP:"JPY",KE:"KES",KG:"KGS",KH:"KHR",KI:"AUD",KM:"KMF",KN:"XCD",KR:"KRW",KW:"KWD",KY:"KYD",KZ:"KZT",LA:"LAK",LB:"LBP",LC:"XCD",LI:"CHF",LK:"LKR",LR:"LRD",LS:"LSL",LT:"EUR",LU:"EUR",LV:"EUR",LY:"LYD",MA:"MAD",MC:"EUR",MD:"MDL",ME:"EUR",MF:"EUR",MG:"MGA",MH:"USD",MK:"MKD",ML:"XOF",MM:"MMK",MN:"MNT",MO:"MOP",MP:"USD",MQ:"EUR",MR:"MRU",MS:"XCD",MT:"EUR",MU:"MUR",MV:"MVR",MW:"MWK",MX:"MXN",MY:"MYR",MZ:"MZN",NA:"NAD",NC:"XPF",NE:"XOF",NF:"AUD",NG:"NGN",NI:"NIO",NL:"EUR",NO:"NOK",NP:"NPR",NR:"AUD",NU:"NZD",NZ:"NZD",OM:"OMR",PA:"USD",PE:"PEN",PF:"XPF",PG:"PGK",PH:"PHP",PK:"PKR",PL:"PLN",PM:"EUR",PN:"NZD",PR:"USD",PS:"ILS",PT:"EUR",PW:"USD",PY:"PYG",QA:"QAR",RE:"EUR",RO:"RON",RS:"RSD",RU:"RUB",RW:"RWF",SA:"SAR",SB:"SBD",SC:"SCR",SD:"SDG",SE:"SEK",SG:"SGD",SH:"SHP",SI:"EUR",SJ:"NOK",SK:"EUR",SL:"SLE",SM:"EUR",SN:"XOF",SO:"SOS",SR:"SRD",SS:"SSP",ST:"STN",SV:"USD",SZ:"SZL",TC:"USD",TD:"XAF",TF:"EUR",TG:"XOF",TH:"THB",TJ:"TJS",TK:"NZD",TL:"USD",TM:"TMT",TN:"TND",TO:"TOP",TR:"TRY",TT:"TTD",TV:"AUD",TW:"TWD",TZ:"TZS",UA:"UAH",UG:"UGX",UM:"USD",US:"USD",UY:"UYU",UZ:"UZS",VA:"EUR",VC:"XCD",VE:"VES",VG:"USD",VI:"USD",VN:"VND",VU:"VUV",WF:"XPF",WS:"WST",XK:"EUR",YE:"YER",YT:"EUR",ZA:"ZAR",ZM:"ZMW",ZW:"USD"};
+function guessHome(){return CCUR[REGION]||"USD"}
 let curNames=null;try{curNames=new Intl.DisplayNames([],{type:"currency"})}catch(e){}
 const curName=c=>{try{return curNames?curNames.of(c):c}catch(e){return c}};
-const curOpts=sel=>Object.keys(FX).map(c=>`<option value="${c}"${c===sel?" selected":""}>${c} · ${esc(curName(c))}</option>`).join("");
+const curOpts=sel=>curList().map(c=>`<option value="${c}"${c===sel?" selected":""}>${c} · ${esc(curName(c))}</option>`).join("");
 let PR=null;try{PR=JSON.parse(localStorage.getItem("rtp.profile"))}catch(e){}
 if(!PR||typeof PR!=="object")PR={home:guessHome(),prefs:{...(T.prefs||{}),sleep:T.style&&T.style!=="Mix"?T.style:(T.prefs||{}).sleep},ints:[...(T.ints||[])],fx:{}};
-PR.prefs=PR.prefs||{};PR.ints=PR.ints||[];PR.fx=PR.fx||{};if(!FX[PR.home])PR.home="USD";
-const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;if(PR.nav!=="apple"&&PR.nav!=="google")PR.nav=IOS?"apple":"google";
+PR.prefs=PR.prefs||{};PR.ints=PR.ints||[];PR.fx=PR.fx||{};{let L={};try{L=JSON.parse(localStorage.getItem("rtp.fxlive"))?.r||{}}catch{}if(!FX[PR.home]&&!(+L[PR.home]>0))PR.home=FX[guessHome()]?guessHome():"USD"}
+if(PR.tu!=="c"&&PR.tu!=="f")PR.tu=DEFT;if(!["us","uk","l100","kml"].includes(PR.fe))PR.fe=DEFE;
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;if(!["apple","google","waze"].includes(PR.nav))PR.nav=IOS?"apple":"google";
 function saveProfile(){try{localStorage.setItem("rtp.profile",JSON.stringify(PR))}catch(e){}}
 saveProfile();
-const local=()=>FX[T.cur]?T.cur:"USD";
+const local=()=>fxOk(T.cur)?T.cur:"USD";
 let LIVE=(()=>{try{const v=JSON.parse(localStorage.getItem("rtp.fxlive"));return v&&v.r?v:null}catch{return null}})(),liveErr=false,liveBusy=false;
-const fxOf=c=>LIVE&&+LIVE.r[c]>0?+LIVE.r[c]:FX[c];
+const fxOf=c=>LIVE&&+LIVE.r[c]>0?+LIVE.r[c]:FX[c];const fxOk=c=>!!c&&fxOf(c)>0;
+const curList=()=>[...new Set([...Object.keys(FX),...(LIVE?Object.keys(LIVE.r):[])])].filter(c=>/^[A-Z]{3}$/.test(c)&&fxOk(c)).sort();
 const rate=(a,b)=>a===b?1:(+PR.fx[a+">"+b]>0?+PR.fx[a+">"+b]:fxOf(b)/fxOf(a));
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<2?"just now":m<90?m+" min ago":m<2160?Math.round(m/60)+" h ago":new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short"})};
 async function liveFX(force){if(liveBusy||(!force&&LIVE&&Date.now()-LIVE.t<6*36e5))return;liveBusy=true;if(force)rerenderRates();
@@ -310,7 +321,7 @@ const rateNote=()=>{const own=Object.keys(PR.fx).some(k=>k.endsWith(">"+PR.home)
   <button class="lnk" data-p="fx">${own?"Use live rates":"Refresh"}</button></p>`};
 window.addEventListener("online",()=>liveFX(true));document.addEventListener("visibilitychange",()=>{if(!document.hidden)liveFX()});
 function fmt(v,c){const big=Math.abs(v)>=100;try{return new Intl.NumberFormat(undefined,{style:"currency",currency:c,minimumFractionDigits:big?0:2,maximumFractionDigits:big?0:2}).format(v)}catch(e){return c+" "+(big?Math.round(v):v.toFixed(2))}}
-const curAt=i=>{if(i<=0||i>T.stops.length)return local();const c=T.stops[i-1]?.cur;return FX[c]?c:local()};
+const curAt=i=>{if(i<=0||i>T.stops.length)return local();const c=T.stops[i-1]?.cur;return fxOk(c)?c:local()};
 const legCur=i=>curAt(i-1);
 const tripCurs=()=>[...new Set([local(),...T.stops.filter(s=>s.name&&s.name.trim()).map((s,j)=>curAt(j+1))])];
 const homeAmt=(v,c=local())=>{const h=PR.home;return c===h?"":fmt(v*rate(c,h),h)};
@@ -334,6 +345,8 @@ function openProfile(){sheetMode="profile";$("quiz").hidden=false;renderProfile(
 function renderProfile(){const h=PR.home,answered=QS.some(q=>ans(q.id)),fx=empty()?[]:tripCurs().filter(c=>c!==h);
   $("sheet").innerHTML=`<h2 id="qh">Your profile</h2><p class="q">Saved on this device and used for every trip you plan.</p>
     <label for="pHome">Home currency</label><select id="pHome">${curOpts(h)}</select>
+    <div class="two" style="margin-top:14px"><div><label for="pTu">Temperature</label><select id="pTu"><option value="c"${PR.tu==="c"?" selected":""}>°C</option><option value="f"${PR.tu==="f"?" selected":""}>°F</option></select></div>
+    <div><label for="pFe">Fuel economy</label><select id="pFe">${Object.entries(FEN).map(([k,v])=>`<option value="${k}"${PR.fe===k?" selected":""}>${v}</option>`).join("")}</select></div></div>
     <label for="pNav" style="margin-top:14px">Directions open in</label><select id="pNav">${Object.entries(NAVN).map(([k,v])=>`<option value="${k}"${PR.nav===k?" selected":""}>${v}</option>`).join("")}</select>
     ${fx.length?`<h4 style="margin-top:18px">Exchange rates for this trip</h4>${fx.map(c=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><label for="fx-${c}" style="white-space:nowrap;margin:0;font-weight:500;min-width:72px">1 ${c} =</label><input type="number" id="fx-${c}" data-fx="${c}" step="any" min="0" value="${+rate(c,h).toPrecision(4)}"><span>${h}</span></div>`).join("")}${rateNote()}`:""}
     <h4 style="margin-top:18px">How you travel</h4>
@@ -358,12 +371,12 @@ $("sheet").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
   const a=b.dataset.q;const t=$("qtext");if(t)draft.notes=t.value.trim().slice(0,300);
   if(a==="next"){qStep++;renderQuiz()}else if(a==="back"){qStep--;renderQuiz()}else if(a==="close"){fromProfile?openProfile():closeQuiz()}
   else if(a==="save"){commitQuiz();fromProfile?openProfile():closeQuiz()}else if(a==="saveai"){commitQuiz();$("quiz").hidden=true;refreshAll()}});
-$("sheet").addEventListener("change",e=>{if(e.target.id==="pHome"&&FX[e.target.value]){PR.home=e.target.value;saveProfile();renderProfile()}else if(e.target.id==="pNav"&&NAVN[e.target.value]){PR.nav=e.target.value;saveProfile()}});
+$("sheet").addEventListener("change",e=>{if(e.target.id==="pHome"&&fxOk(e.target.value)){PR.home=e.target.value;saveProfile();renderProfile()}else if(e.target.id==="pNav"&&NAVN[e.target.value]){PR.nav=e.target.value;saveProfile()}else if(e.target.id==="pTu"){PR.tu=e.target.value==="f"?"f":"c";saveProfile()}else if(e.target.id==="pFe"&&FEN[e.target.value]){PR.fe=e.target.value;saveProfile()}});
 $("sheet").addEventListener("input",e=>{const f=e.target.dataset.fx;if(f){const v=parseFloat(e.target.value);const k=f+">"+PR.home;if(v>0)PR.fx[k]=v;else delete PR.fx[k];saveProfile()}});
 $("quiz").addEventListener("click",e=>{if(e.target.id==="quiz")closeQuiz()});
 $("here").addEventListener("click",e=>{if(e.target.closest("[data-here]"))hereFetch(true)});
 $("addp").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.ap;
-  if(a==="open"){addOpen=true;renderAdd();$("apName").focus()}else if(a==="cancel"){addOpen=false;$("addp").innerHTML="";renderAdd()}else if(a==="go")addPlace()});
+  if(a==="open"){addOpen=true;apPick=null;renderAdd();$("apName").focus()}else if(a==="cancel"){addOpen=false;$("addp").innerHTML="";renderAdd()}else if(a==="go")addPlace()});
 $("addp").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="apName"){e.preventDefault();addPlace()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("quiz").hidden)closeQuiz()});
 async function moreIdeas(j,skip=[]){const s=T.stops[j],K=kb(s.name)||{},cur=s.todo||K.todo||[];busy=j;aiErr=null;render();
@@ -400,7 +413,7 @@ function leg(a,b){const p=ll(a),q=ll(b);if(!p||!q)return null;const R=ROADS[rk(p
 const dist=km=>{const v=T.units==="mi"?km/1.609:km;return`${Math.round(v/10)*10>=1000?(Math.round(v/10)*10).toLocaleString():Math.round(v/10)*10} ${T.units}`};
 const hrs=h=>`${Math.floor(h)}h ${String(Math.round(h%1*60)).padStart(2,"0")}m`;
 /* ---- live lookups: places (Open-Meteo geocoder), guide (Wikivoyage), weather (Open-Meteo archive) ---- */
-const CC2CUR={...REG,LU:"EUR",SK:"EUR",SI:"EUR",EE:"EUR",LV:"EUR",LT:"EUR",HR:"EUR",MT:"EUR",CY:"EUR",MC:"EUR",CZ:"CZK",HU:"HUF",IS:"ISK",CN:"CNY",HK:"HKD",ID:"IDR",PH:"PHP",VN:"VND",MY:"MYR",TR:"TRY",IL:"ILS",CL:"CLP",CO:"COP",PE:"PEN",MA:"MAD",EG:"EGP"};
+const CC2CUR=CCUR;
 const getJSON=async u=>{const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
 async function geo(name){const parts=String(name).split(",").map(x=>x.trim()).filter(Boolean);if(!parts.length)return null;
   const j=await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name="+encodeURIComponent(parts[0]));
@@ -413,8 +426,8 @@ async function locate(){const need=[];const has=(x,n)=>x||kb(n)?.ll;
   $("status").textContent="Finding your places on the map…";let miss=0;
   await Promise.all(need.map(async([k,n])=>{try{const g=await geo(n);if(!g){miss++;return}
     if(k==="from"){T.fromLL=g.ll;T.fromCC=g.cc}else if(k==="to"){T.toLL=g.ll}else{const x=T.stops[k];x.ll=g.ll;x.cc=g.cc}}catch{miss++}}));
-  if(T.cur===undefined&&T.fromCC&&FX[CC2CUR[T.fromCC]])T.cur=CC2CUR[T.fromCC];
-  T.stops.forEach(x=>{const c=CC2CUR[x.cc];if(!x.cur&&c&&FX[c]&&c!==local())x.cur=c});
+  if(T.cur===undefined&&T.fromCC&&fxOk(CC2CUR[T.fromCC]))T.cur=CC2CUR[T.fromCC];
+  T.stops.forEach(x=>{const c=CC2CUR[x.cc];if(!x.cur&&fxOk(c)&&c!==local())x.cur=c});
   $("status").textContent="";return miss}
 let RES=(()=>{try{return JSON.parse(localStorage.getItem("rtp.res"))||{}}catch{return{}}})(),resBusy=-1;const resErr={};
 const saveRes=()=>{const ks=Object.keys(RES).sort((a,b)=>RES[b].t-RES[a].t);for(const k of ks.slice(40))delete RES[k];try{localStorage.setItem("rtp.res",JSON.stringify(RES))}catch{}};
@@ -471,7 +484,7 @@ async function research(j){const st=T.stops[j];if(!st||resBusy>=0)return;const k
   try{await researchData(st,j);const cur=st.todo||kb(st.name)?.todo||[];if(!cur.length){const nw=guidePicks(st,[],[],5);if(nw.length){st.todo=nw;save()}}}
   catch(e){resErr[k]=navigator.onLine===false?"You're offline. Research needs a connection.":e.message==="none"?`Couldn't find a travel guide for ${st.name}. Try adding the state or country, like "${st.name}, Spain".`:"Couldn't reach the travel guide just now. Try again in a minute."}
   resBusy=-1;render();if(!$("vPlan").hidden)drawMap()}
-const temp=c=>PR.home==="USD"?Math.round(c*9/5+32)+"°F":Math.round(c)+"°C";
+const temp=c=>PR.tu==="f"?Math.round(c*9/5+32)+"°F":Math.round(c)+"°C";
 /* real road legs (OSRM on routing.openstreetmap.de) */
 const saveRoads=()=>{const ks=Object.keys(ROADS);for(const k of ks.slice(0,Math.max(0,ks.length-150)))delete ROADS[k];try{localStorage.setItem("rtp.roads",JSON.stringify(ROADS))}catch{}};
 const thin=(c,max)=>{if(c.length<=max)return c;const st=(c.length-1)/(max-1);return Array.from({length:max},(_,i)=>c[Math.round(i*st)])};
@@ -524,11 +537,46 @@ function renderAdd(){const el=$("addp");if(!el)return;if(empty()){el.innerHTML="
     <label for="apN">Stay<select id="apN"><option value="0">Just passing through</option><option value="1">1 night</option><option value="2">2 nights</option><option value="3">3 nights</option></select></label>
     <p class="hint" style="margin:0 0 12px">Nights come out of the stops after it, so you still finish on ${esc(nice(T.end))}.</p>
     <div class="r2"><button class="btn sec" data-ap="cancel">Cancel</button><button class="btn pri" data-ap="go">Add it</button></div><p class="hint" id="apMsg" role="status"></p></div>`}
+/* ---- place autocomplete (Open-Meteo geocoder) ---- */
+const ACL=(navigator.language||"en").slice(0,2).toLowerCase();
+let acT,acItems=[],acSel=-1,acInput=null,acSeq=0,apPick=null;const acCache={};
+const ac=document.createElement("ul");ac.id="acl";ac.className="acl";ac.setAttribute("role","listbox");ac.setAttribute("aria-label","Suggested places");ac.hidden=true;document.body.appendChild(ac);
+const placeLabel=r=>r.country_code==="US"&&r.admin1?`${r.name}, ${r.admin1}`:r.country?`${r.name}, ${r.country}`:r.name;
+function acClose(){ac.hidden=true;acItems=[];acSel=-1;if(acInput){acInput.setAttribute("aria-expanded","false");acInput.removeAttribute("aria-activedescendant")}}
+function acPos(){if(!acInput||ac.hidden)return;const r=acInput.getBoundingClientRect();ac.style.left=(r.left+scrollX)+"px";ac.style.top=(r.bottom+scrollY+4)+"px";ac.style.width=Math.max(r.width,240)+"px"}
+function acRender(){if(!acItems.length||!acInput||document.activeElement!==acInput){acClose();return}
+  ac.innerHTML=acItems.map((r,i)=>`<li role="option" id="aco${i}" data-aci="${i}" aria-selected="${i===acSel}"><b>${esc(r.name)}</b><small>${esc([r.admin1,r.country].filter(Boolean).join(", "))}</small></li>`).join("");
+  ac.hidden=false;acPos();acInput.setAttribute("aria-expanded","true");if(acSel>=0){acInput.setAttribute("aria-activedescendant","aco"+acSel);$("aco"+acSel)?.scrollIntoView({block:"nearest"})}else acInput.removeAttribute("aria-activedescendant")}
+async function acFetch(inp){const q=inp.value.trim(),base=q.split(",")[0].trim();if(base.length<2){acClose();return}const seq=++acSeq;
+  let rs=acCache[base.toLowerCase()];
+  if(!rs){try{const j=await getJSON(`https://geocoding-api.open-meteo.com/v1/search?count=10&format=json&language=${ACL}&name=${E(base)}`);rs=j.results||[];acCache[base.toLowerCase()]=rs}catch{return}}
+  if(seq!==acSeq||document.activeElement!==inp)return;
+  const hint=q.split(",").slice(1).join(" ").trim().toLowerCase();
+  if(hint){const f=rs.filter(r=>[r.country,r.admin1,r.admin2,r.country_code].some(v=>v&&String(v).toLowerCase().startsWith(hint)));if(f.length)rs=f}
+  const seen=new Set();acItems=rs.filter(r=>{const l=placeLabel(r)+"|"+(r.admin2||"");if(seen.has(l))return false;seen.add(l);return true}).slice(0,6);acSel=-1;acInput=inp;acRender()}
+function acPick(i){const r=acItems[i],inp=acInput;if(!r||!inp)return;const label=placeLabel(r),ll=[+r.latitude,+r.longitude],cc=r.country_code||"",c=CC2CUR[cc];inp.value=label;acClose();
+  if(inp.dataset.i!==undefined){const k=+inp.dataset.i;T.stops[k]={name:label,ll,cc};if(fxOk(c)&&c!==local())T.stops[k].cur=c}
+  else if(inp.id==="sCity"){T.from=label;T.fromLL=ll;T.fromCC=cc;if(fxOk(c)){T.cur=c;T.stops.forEach(x=>{if(x.cur===c)delete x.cur})}if(!$("vEdit").hidden)renderCar()}
+  else if(inp.id==="eCity"){T.to=label;T.toLL=ll}
+  else if(inp.id==="apName")apPick={label,ll,cc};
+  save()}
+const AC_SEL='#sCity,#eCity,#apName,#stops [data-i]';
+document.addEventListener("input",e=>{const t=e.target;if(!CAN_FETCH||!t.matches||!t.matches(AC_SEL))return;
+  if(acInput!==t){acInput=t;t.setAttribute("role","combobox");t.setAttribute("aria-autocomplete","list");t.setAttribute("aria-controls","acl");t.setAttribute("aria-expanded","false")}
+  if(t.id==="apName")apPick=null;clearTimeout(acT);acT=setTimeout(()=>acFetch(t),200)});
+document.addEventListener("keydown",e=>{if(ac.hidden||e.target!==acInput)return;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const n=acItems.length;acSel=e.key==="ArrowDown"?(acSel+1)%n:(acSel<=0?n-1:acSel-1);acRender()}
+  else if(e.key==="Enter"&&acSel>=0){e.preventDefault();e.stopImmediatePropagation();acPick(acSel)}
+  else if(e.key==="Escape"){e.preventDefault();acClose()}},true);
+document.addEventListener("focusout",e=>{if(e.target===acInput)setTimeout(()=>{if(document.activeElement!==acInput)acClose()},150)});
+ac.addEventListener("pointerdown",e=>{e.preventDefault();const li=e.target.closest("[data-aci]");if(li)acPick(+li.dataset.aci)});
+addEventListener("resize",acPos);addEventListener("scroll",acPos,{passive:true});
 async function addPlace(){const nm=$("apName").value.trim(),msg=t=>{const m=$("apMsg");if(m)m.textContent=t};if(!nm){msg("Type a place first.");$("apName").focus();return}
   const at=Math.min(+$("apAfter").value,T.stops.length),n=+$("apN").value,st={name:nm,nights:n};
-  if(!kb(nm)?.ll&&CAN_FETCH){msg("Finding it on the map…");$("addp").querySelector('[data-ap="go"]').disabled=true;
+  if(apPick&&apPick.label===nm){st.ll=apPick.ll;st.cc=apPick.cc;const c=CC2CUR[apPick.cc];if(fxOk(c)&&c!==curAt(at))st.cur=c}
+  else if(!kb(nm)?.ll&&CAN_FETCH){msg("Finding it on the map…");$("addp").querySelector('[data-ap="go"]').disabled=true;
     try{const g=await geo(nm);if(!g){msg(`Couldn't find "${nm}". Try adding the state or country.`);$("addp").querySelector('[data-ap="go"]').disabled=false;return}
-      st.ll=g.ll;st.cc=g.cc;const c=CC2CUR[g.cc];if(c&&FX[c]&&c!==curAt(at))st.cur=c}catch{}}
+      st.ll=g.ll;st.cc=g.cc;const c=CC2CUR[g.cc];if(fxOk(c)&&c!==curAt(at))st.cur=c}catch{}}
   let need=n;const took=[];for(let i=at;i<T.stops.length&&need>0;i++){const x=T.stops[i];if(x.complete)continue;const t=Math.min(Math.max(0,(x.nights||0)-1),need);if(t){x.nights-=t;need-=t;took.push(`${t} from ${x.name}`)}}
   if(need>0)T.end=add(T.end,need);
   T.stops.splice(at,0,st);openI=at;addOpen=false;save();
@@ -560,10 +608,10 @@ function autoNights(){const total=Math.max(0,days(T.start,T.end));const s=T.stop
 /* links */
 function hwUrl(s){const k=s.hw||kb(s.name)?.hw;if(k)return`https://www.hostelworld.com/st/hostels/north-america/usa/${k}/`;return"https://www.google.com/search?q="+encodeURIComponent("hostelworld hostels "+s.name)}
 const bkUrl=(s,ci,co)=>`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(s.name)}&checkin=${ci}&checkout=${co}&group_adults=1&no_rooms=1&nflt=review_score%3D80`;
-const E=encodeURIComponent,NAVN={google:"Google Maps",apple:"Apple Maps"};
+const E=encodeURIComponent,NAVN={google:"Google Maps",apple:"Apple Maps",waze:"Waze"};
 /* a=null navigates from wherever the phone is right now */
-const dir=(a,b)=>PR.nav==="apple"?`https://maps.apple.com/?${a?`saddr=${E(a)}&`:""}daddr=${E(b)}&dirflg=d`:`https://www.google.com/maps/dir/?api=1${a?`&origin=${E(a)}`:""}&destination=${E(b)}&travelmode=driving`;
-const mapq=q=>PR.nav==="apple"?`https://maps.apple.com/?q=${E(q)}`:`https://www.google.com/maps/search/${E(q)}`;
+const dir=(a,b)=>PR.nav==="waze"?`https://waze.com/ul?q=${E(b)}&navigate=yes`:PR.nav==="apple"?`https://maps.apple.com/?${a?`saddr=${E(a)}&`:""}daddr=${E(b)}&dirflg=d`:`https://www.google.com/maps/dir/?api=1${a?`&origin=${E(a)}`:""}&destination=${E(b)}&travelmode=driving`;
+const mapq=q=>PR.nav==="waze"?`https://waze.com/ul?q=${E(q)}`:PR.nav==="apple"?`https://maps.apple.com/?q=${E(q)}`:`https://www.google.com/maps/search/${E(q)}`;
 /* map */
 function drawMap(){const svg=$("map");if(!svg)return;const W=svg.clientWidth||390,H=svg.clientHeight||300;const cs=getComputedStyle(document.body),v=n=>cs.getPropertyValue(n).trim();
   const night=document.body.classList.contains("night");const r=route();const pts=r.map(s=>ll(s));const ok=pts.filter(Boolean);
@@ -590,12 +638,12 @@ function drawMap(){const svg=$("map");if(!svg)return;const W=svg.clientWidth||39
   r.forEach((s,i)=>{const p=xy[i];if(!p||(i===r.length-1&&T.loop))return;const home=s.home;
     out+=home?`<rect x="${p[0]-6}" y="${p[1]-6}" width="12" height="12" fill="${v("--ink")}"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="${i===sel?6:4.5}" fill="${s.complete?v("--done"):v("--map")}" stroke="${v("--ink")}" stroke-width="2"/>`;
     if(!home)hits+=`<circle cx="${p[0]}" cy="${p[1]}" r="16" fill="transparent" data-o="${i-1}" style="cursor:pointer"><title>${esc(s.name)}</title></circle>`;
-    const tw=s.name.length*fs*.56;let best=null;
+    const nm=String(s.name).split(",")[0].trim(),tw=nm.length*fs*.56;let best=null;
     find:for(const dy of [0,-13,13,-24,24])for(const anc of (p[0]>W*.6?["end","start"]:["start","end"])){const x0=anc==="end"?p[0]-9-tw:p[0]+9,y=p[1]+4+dy,b=[x0,y-fs,x0+tw,y+2];
       if(b[0]<2||b[2]>W-2)continue;if(!boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1])){best={anc,y,b};break find}}
     if(!best){const anc=p[0]>W*.6?"end":"start";best={anc,y:p[1]+4,b:[0,0,0,0]}}
     boxes.push(best.b);
-    labs+=`<text x="${p[0]+(best.anc==="end"?-9:9)}" y="${best.y}" text-anchor="${best.anc}" font-size="${fs}" font-weight="600" fill="${v("--lab")}" font-family="${v("--fc")}" paint-order="stroke" stroke="${v("--map")}" stroke-width="3">${esc(s.name)}</text>`});
+    labs+=`<text x="${p[0]+(best.anc==="end"?-9:9)}" y="${best.y}" text-anchor="${best.anc}" font-size="${fs}" font-weight="600" fill="${v("--lab")}" font-family="${v("--fc")}" paint-order="stroke" stroke="${v("--map")}" stroke-width="3">${esc(nm)}</text>`});
   out+=labs+hits;
   if(!w.pre&&!w.post&&xy[w.i]){const p=xy[w.i];out+=`<circle cx="${p[0]}" cy="${p[1]}" r="15" fill="${v("--you")}" opacity=".2"/><circle cx="${p[0]}" cy="${p[1]}" r="6.5" fill="${v("--you")}" stroke="#fff" stroke-width="2.5"/>`}
   const pxKm=k/111.2*(T.units==="mi"?1.609:1);let len=[50,100,200,500,1000,2000].find(n=>n*pxKm>=46)||2000;const L=len*pxKm,sx=W-side-L,sy=H-12;
@@ -611,11 +659,15 @@ const FUELN={petrol:"petrol",diesel:"diesel",hybrid:"hybrid"};
 const FUELL={USD:.92,EUR:1.75,GBP:1.42,CAD:1.6,AUD:1.9,NZD:2.7,JPY:175,CHF:1.85,SEK:18,NOK:21,DKK:13,PLN:6.3,CZK:37,HUF:600,ISK:320,MXN:24,BRL:6.2,ZAR:22,INR:100,THB:38,SGD:2.6,HKD:22,KRW:1700,TRY:44,AED:2.9,MYR:2.1,IDR:12500,PHP:62,VND:21000};
 function estMpg(c){const L=Math.min(8,Math.max(.6,+c.engine||2));let m=c.fuel==="hybrid"?55-4*L:40-3.2*L;if(c.fuel==="diesel")m*=1.2;return Math.max(12,Math.min(60,m))}
 const mpg=()=>{const c=car();return c.mpg>0?c.mpg:estMpg(c)};
-function priceL(cur){const c=car();if(+c.prices[cur]>0)return+c.prices[cur];if(cur===local()&&+c.priceGal>0)return c.priceGal/3.785;return FUELL[cur]??1.6*FX[cur]}
+function priceL(cur){const c=car();if(+c.prices[cur]>0)return+c.prices[cur];if(cur===local()&&+c.priceGal>0)return c.priceGal/3.785;return FUELL[cur]??1.6*(fxOf(cur)||1)}
 function fuel(km,cur=local()){const gal=km/1.609/mpg();return{gal,cost:gal*3.785*priceL(cur)}}
-const vol=g=>T.units==="mi"?`${g.toFixed(1)} gal`:`${Math.round(g*3.785)} L`;
-const ecoTxt=m=>T.units==="mi"?`${Math.round(m)} mpg`:`${(235.2/m).toFixed(1)} L/100 km`;
-const priceTxt=cur=>T.units==="mi"?`${fmt(priceL(cur)*3.785,cur)}/gal`:`${fmt(priceL(cur),cur)}/L`;
+const FEN={us:"mpg (US gallons)",uk:"mpg (UK gallons)",l100:"L/100 km",kml:"km/L"};
+const toFE=m=>PR.fe==="uk"?m*1.20095:PR.fe==="l100"?235.215/m:PR.fe==="kml"?m*.425144:m;
+const fromFE=v=>PR.fe==="uk"?v/1.20095:PR.fe==="l100"?235.215/v:PR.fe==="kml"?v/.425144:v;
+const galUS=()=>PR.fe==="us";
+const vol=g=>galUS()?`${g.toFixed(1)} gal`:`${Math.round(g*3.785)} L`;
+const ecoTxt=m=>PR.fe==="us"?`${Math.round(m)} mpg`:PR.fe==="uk"?`${Math.round(toFE(m))} mpg (UK)`:PR.fe==="l100"?`${toFE(m).toFixed(1)} L/100 km`:`${toFE(m).toFixed(1)} km/L`;
+const priceTxt=cur=>galUS()?`${fmt(priceL(cur)*3.785,cur)}/gal`:`${fmt(priceL(cur),cur)}/L`;
 function renderFuel(r){const c=car(),h=PR.home;let rows="",tk=0,tg=0,th=0;const used=new Set(),byCur={};
   for(let i=1;i<r.length;i++){const l=leg(r[i-1],r[i]);if(!l)continue;const cur=legCur(i),f=fuel(l.km,cur);tk+=l.km;tg+=f.gal;th+=f.cost*rate(cur,h);used.add(cur);byCur[cur]=(byCur[cur]||0)+f.cost;
     rows+=`<tr class="${legDone(i)?"dn":""}"><td>${esc(r[i-1].name)} → ${esc(r[i].name)}</td><td class="n">${dist(l.km)}</td><td class="n">${vol(f.gal)}</td><td class="n">${moneyCell(f.cost,cur)}</td></tr>`}
@@ -628,15 +680,15 @@ function renderFuel(r){const c=car(),h=PR.home;let rows="",tk=0,tg=0,th=0;const 
     <div class="scroll"><table><thead><tr><th>Leg</th><th class="n">Distance</th><th class="n">Fuel</th><th class="n">Cost</th></tr></thead><tbody>${rows}<tr class="tot"><td>Whole route</td><td class="n">${dist(tk)}</td><td class="n">${vol(tg)}</td><td class="n">${totCell}</td></tr></tbody></table></div>
     <div class="ft"><span>${c.mpg>0?"Using your figure":`Estimate for a ${(+c.engine).toFixed(1)} L ${FUELN[c.fuel]||"petrol"} engine`}. Each leg is priced where it starts.</span><button data-go="car">Change car</button></div></details>`}
 const ecoNoteTxt=c=>`A ${(+c.engine).toFixed(1)} L ${FUELN[c.fuel]} engine gets roughly ${ecoTxt(estMpg(c))} on the highway. If you know your car's real figure, type it in for better numbers. Fuel prices start at rough local averages: put in what the pumps say.`;
-function renderCar(){const c=car(),mi=T.units==="mi";$("cEng").value=c.engine;$("cFuel").value=c.fuel;$("cCur").innerHTML=curOpts(local());
-  $("lEco").textContent=mi?"Your mpg (optional)":"Your L/100 km (optional)";
-  $("cEco").value=c.mpg>0?(mi?+c.mpg.toFixed(1):+(235.2/c.mpg).toFixed(1)):"";$("cEco").placeholder=mi?String(Math.round(estMpg(c))):(235.2/estMpg(c)).toFixed(1);
+function renderCar(){const c=car(),mi=galUS();$("cEng").value=c.engine;$("cFuel").value=c.fuel;$("cCur").innerHTML=curOpts(local());
+  $("lEco").textContent=`Your ${PR.fe==="uk"?"mpg, UK gallons":PR.fe==="us"?"mpg":FEN[PR.fe]} (optional)`;
+  $("cEco").value=c.mpg>0?+toFE(c.mpg).toFixed(1):"";$("cEco").placeholder=toFE(estMpg(c)).toFixed(PR.fe==="us"||PR.fe==="uk"?0:1);
   $("cPrices").innerHTML=tripCurs().map(cur=>{const v=mi?priceL(cur)*3.785:priceL(cur);const dp=v>=100?0:2;return`<div><label for="pc-${cur}">Fuel per ${mi?"gallon":"litre"} (${cur})</label><input type="number" id="pc-${cur}" data-pc="${cur}" step="${dp?"0.01":"1"}" min="0" inputmode="decimal" value="${v.toFixed(dp)}"></div>`}).join("");
   $("ecoNote").textContent=ecoNoteTxt(c)}
-$("car").addEventListener("input",e=>{const t=e.target,mi=T.units==="mi",v=parseFloat(t.value);T.car=car();
-  if(t.id==="cEng"&&v>0)T.car.engine=v;else if(t.id==="cFuel")T.car.fuel=t.value;else if(t.id==="cCur"&&FX[t.value])T.cur=t.value;
-  else if(t.id==="cEco")T.car.mpg=v>0?(mi?v:235.2/v):null;else if(t.dataset.pc&&v>=0)T.car.prices[t.dataset.pc]=mi?v/3.785:v;
-  if(t.id==="cEng"||t.id==="cFuel"){const c=car();$("cEco").placeholder=mi?String(Math.round(estMpg(c))):(235.2/estMpg(c)).toFixed(1);$("ecoNote").textContent=ecoNoteTxt(c)}
+$("car").addEventListener("input",e=>{const t=e.target,mi=galUS(),v=parseFloat(t.value);T.car=car();
+  if(t.id==="cEng"&&v>0)T.car.engine=v;else if(t.id==="cFuel")T.car.fuel=t.value;else if(t.id==="cCur"&&fxOk(t.value))T.cur=t.value;
+  else if(t.id==="cEco")T.car.mpg=v>0?fromFE(v):null;else if(t.dataset.pc&&v>=0)T.car.prices[t.dataset.pc]=mi?v/3.785:v;
+  if(t.id==="cEng"||t.id==="cFuel"){const c=car();$("cEco").placeholder=toFE(estMpg(c)).toFixed(PR.fe==="us"||PR.fe==="uk"?0:1);$("ecoNote").textContent=ecoNoteTxt(c)}
   if(t.id==="cCur")renderCar();save()});
 const PIN='<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 function renderEmpty(){["next","here","addp","you","prog","fuel"].forEach(id=>$(id).innerHTML="");$("bal").hidden=true;
@@ -717,7 +769,7 @@ $("you").addEventListener("click",e=>{if(e.target.closest("[data-quiz]"))openQui
 $("prof").onclick=openProfile;$("prof").innerHTML=PERSON;
 $("fuel").addEventListener("click",e=>{if(e.target.closest("[data-go=car]")){e.preventDefault();tab(false);$("car").scrollIntoView({block:"start",behavior:"smooth"})}});
 $("map").addEventListener("click",e=>{const o=e.target.closest("[data-o]");if(!o)return;openI=+o.dataset.o;if($("vPlan").hidden)tab(true);else render();$("plan").children[openI]?.scrollIntoView({block:"nearest",behavior:"smooth"})});
-$("plan").addEventListener("change",e=>{const sc=e.target.dataset.scur;if(sc!==undefined){const s=T.stops[+sc];if(s&&FX[e.target.value]){s.cur=e.target.value===local()?undefined:e.target.value;render()}return}const t=e.target.dataset.t;if(t){done[t]=e.target.checked;e.target.closest("li").classList.toggle("done",e.target.checked);save()}});
+$("plan").addEventListener("change",e=>{const sc=e.target.dataset.scur;if(sc!==undefined){const s=T.stops[+sc];if(s&&fxOk(e.target.value)){s.cur=e.target.value===local()?undefined:e.target.value;render()}return}const t=e.target.dataset.t;if(t){done[t]=e.target.checked;e.target.closest("li").classList.toggle("done",e.target.checked);save()}});
 $("vEdit").addEventListener("input",e=>{const t=e.target;if(t.dataset.i){const s=T.stops[+t.dataset.i];if(s.name!==t.value)T.stops[+t.dataset.i]={name:t.value}}
   else if(t.id==="dStart")T.start=t.value;else if(t.id==="dEnd")T.end=t.value;else if(t.id==="sCity"){T.from=t.value;delete T.fromLL;delete T.fromCC}else if(t.id==="eCity"){T.to=t.value;delete T.toLL}
   else if(t.id==="loop"){T.loop=t.checked;$("endWrap").hidden=t.checked}save()});
@@ -749,8 +801,8 @@ Return {"stops":[{"name":string (as given),"lat":number,"lng":number,"nights":in
   try{const res=await sample.json(prompt,{modelTier:"default"});if(!res||!Array.isArray(res.stops))throw{message:"Unexpected answer"};
     const okn=v=>typeof v==="number"&&isFinite(v);
     T.stops=T.stops.map((s,i)=>{const x=res.stops[i]||{};return{name:s.name,ll:okn(x.lat)&&okn(x.lng)?[x.lat,x.lng]:kb(s.name)?.ll||null,nights:Math.max(1,parseInt(x.nights)||1),why:String(x.why||""),
-      todo:(Array.isArray(x.todo)?x.todo:[]).slice(0,8).map(String),near:(Array.isArray(x.near)?x.near:[]).slice(0,4).filter(Array.isArray).map(a=>[String(a[0]||""),String(a[1]||""),String(a[2]||"")]),hw:kb(s.name)?.hw,cur:(()=>{const u=String(x.currency||"").toUpperCase();return FX[u]?u:undefined})()}});
-    const cc=v=>{const u=String(v||"").toUpperCase();return FX[u]?u:null};if(cc(res.fromCurrency||res.currency))T.cur=cc(res.fromCurrency||res.currency);
+      todo:(Array.isArray(x.todo)?x.todo:[]).slice(0,8).map(String),near:(Array.isArray(x.near)?x.near:[]).slice(0,4).filter(Array.isArray).map(a=>[String(a[0]||""),String(a[1]||""),String(a[2]||"")]),hw:kb(s.name)?.hw,cur:(()=>{const u=String(x.currency||"").toUpperCase();return fxOk(u)?u:undefined})()}});
+    const cc=v=>{const u=String(v||"").toUpperCase();return fxOk(u)?u:null};if(cc(res.fromCurrency||res.currency))T.cur=cc(res.fromCurrency||res.currency);
     if(res.from&&okn(res.from.lat)&&okn(res.from.lng))T.fromLL=[res.from.lat,res.from.lng];if(res.to&&okn(res.to.lat)&&okn(res.to.lng))T.toLL=[res.to.lat,res.to.lng];
     st.textContent="";openI=null;tab(true)}
   catch(e){st.textContent=e&&e.code==="rate_limited"?"Claude's busy, try again in a minute.":"Couldn't get a plan from Claude"+(e&&e.message?": "+e.message:"")+". Try the quick plan."}
