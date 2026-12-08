@@ -288,6 +288,7 @@ const curOpts=sel=>Object.keys(FX).map(c=>`<option value="${c}"${c===sel?" selec
 let PR=null;try{PR=JSON.parse(localStorage.getItem("rtp.profile"))}catch(e){}
 if(!PR||typeof PR!=="object")PR={home:guessHome(),prefs:{...(T.prefs||{}),sleep:T.style&&T.style!=="Mix"?T.style:(T.prefs||{}).sleep},ints:[...(T.ints||[])],fx:{}};
 PR.prefs=PR.prefs||{};PR.ints=PR.ints||[];PR.fx=PR.fx||{};if(!FX[PR.home])PR.home="USD";
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;if(PR.nav!=="apple"&&PR.nav!=="google")PR.nav=IOS?"apple":"google";
 function saveProfile(){try{localStorage.setItem("rtp.profile",JSON.stringify(PR))}catch(e){}}
 saveProfile();
 const local=()=>FX[T.cur]?T.cur:"USD";
@@ -330,6 +331,7 @@ function openProfile(){sheetMode="profile";$("quiz").hidden=false;renderProfile(
 function renderProfile(){const h=PR.home,answered=QS.some(q=>ans(q.id)),fx=empty()?[]:tripCurs().filter(c=>c!==h);
   $("sheet").innerHTML=`<h2 id="qh">Your profile</h2><p class="q">Saved on this device and used for every trip you plan.</p>
     <label for="pHome">Home currency</label><select id="pHome">${curOpts(h)}</select>
+    <label for="pNav" style="margin-top:14px">Directions open in</label><select id="pNav">${Object.entries(NAVN).map(([k,v])=>`<option value="${k}"${PR.nav===k?" selected":""}>${v}</option>`).join("")}</select>
     ${fx.length?`<h4 style="margin-top:18px">Exchange rates for this trip</h4>${fx.map(c=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><label for="fx-${c}" style="white-space:nowrap;margin:0;font-weight:500;min-width:72px">1 ${c} =</label><input type="number" id="fx-${c}" data-fx="${c}" step="any" min="0" value="${+rate(c,h).toPrecision(4)}"><span>${h}</span></div>`).join("")}${rateNote()}`:""}
     <h4 style="margin-top:18px">How you travel</h4>
     ${answered?`<dl style="margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:15px">${QS.filter(q=>ans(q.id)).map(q=>`<dt style="color:var(--mut)">${esc(q.s)}</dt><dd style="margin:0">${esc(ans(q.id))}</dd>`).join("")}</dl>`:`<p class="why" style="margin:0">Not answered yet.</p>`}
@@ -353,7 +355,7 @@ $("sheet").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
   const a=b.dataset.q;const t=$("qtext");if(t)draft.notes=t.value.trim().slice(0,300);
   if(a==="next"){qStep++;renderQuiz()}else if(a==="back"){qStep--;renderQuiz()}else if(a==="close"){fromProfile?openProfile():closeQuiz()}
   else if(a==="save"){commitQuiz();fromProfile?openProfile():closeQuiz()}else if(a==="saveai"){commitQuiz();$("quiz").hidden=true;refreshAll()}});
-$("sheet").addEventListener("change",e=>{if(e.target.id==="pHome"&&FX[e.target.value]){PR.home=e.target.value;saveProfile();renderProfile()}});
+$("sheet").addEventListener("change",e=>{if(e.target.id==="pHome"&&FX[e.target.value]){PR.home=e.target.value;saveProfile();renderProfile()}else if(e.target.id==="pNav"&&NAVN[e.target.value]){PR.nav=e.target.value;saveProfile()}});
 $("sheet").addEventListener("input",e=>{const f=e.target.dataset.fx;if(f){const v=parseFloat(e.target.value);const k=f+">"+PR.home;if(v>0)PR.fx[k]=v;else delete PR.fx[k];saveProfile()}});
 $("quiz").addEventListener("click",e=>{if(e.target.id==="quiz")closeQuiz()});
 $("here").addEventListener("click",e=>{if(e.target.closest("[data-here]"))hereFetch(true)});
@@ -533,7 +535,10 @@ function autoNights(){const total=Math.max(0,days(T.start,T.end));const s=T.stop
 /* links */
 function hwUrl(s){const k=s.hw||kb(s.name)?.hw;if(k)return`https://www.hostelworld.com/st/hostels/north-america/usa/${k}/`;return"https://www.google.com/search?q="+encodeURIComponent("hostelworld hostels "+s.name)}
 const bkUrl=(s,ci,co)=>`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(s.name)}&checkin=${ci}&checkout=${co}&group_adults=1&no_rooms=1&nflt=review_score%3D80`;
-const dir=(a,b)=>`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a)}&destination=${encodeURIComponent(b)}&travelmode=driving`;
+const E=encodeURIComponent,NAVN={google:"Google Maps",apple:"Apple Maps"};
+/* a=null navigates from wherever the phone is right now */
+const dir=(a,b)=>PR.nav==="apple"?`https://maps.apple.com/?${a?`saddr=${E(a)}&`:""}daddr=${E(b)}&dirflg=d`:`https://www.google.com/maps/dir/?api=1${a?`&origin=${E(a)}`:""}&destination=${E(b)}&travelmode=driving`;
+const mapq=q=>PR.nav==="apple"?`https://maps.apple.com/?q=${E(q)}`:`https://www.google.com/maps/search/${E(q)}`;
 /* map */
 function drawMap(){const svg=$("map");if(!svg)return;const W=svg.clientWidth||390,H=svg.clientHeight||300;const cs=getComputedStyle(document.body),v=n=>cs.getPropertyValue(n).trim();
   const night=document.body.classList.contains("night");const r=route();const pts=r.map(s=>ll(s));const ok=pts.filter(Boolean);
@@ -622,7 +627,7 @@ function render(){if(empty())return renderEmpty();$("bal").hidden=false;const r=
   if(ni!==null&&ni<r.length){const a=r[ni-1],b=r[ni],l=leg(a,b);const s=T.stops[ni-1];
     const lbl=w.pre?`Starts in ${days(today,T.start)} day${days(today,T.start)===1?"":"s"}`:ni===r.length-1?"Heading home":"Next stop";
     const when=s?`${span(sc[ni-1].ci,sc[ni-1].co)} · ${s.nights?`${s.nights} night${s.nights===1?"":"s"}`:"passing through"}`:`Arrive ${nice(T.end)}`;
-    nx=`<div class="next"><div><small>${lbl}</small><h2>${esc(b.name)}</h2><p>${when}${l?` · fuel ≈ ${money(fuel(l.km,legCur(ni)).cost,legCur(ni))}`:""}</p></div><a class="go" href="${dir(a.name,b.name)}" target="_blank" rel="noopener" aria-label="Directions from ${esc(a.name)} to ${esc(b.name)}">${l?hrs(l.h).replace(/m$/,""):"Go"}<span>${l?dist(l.km):"Maps"}</span></a></div>`}
+    nx=`<div class="next"><div><small>${lbl}</small><h2>${esc(b.name)}</h2><p>${when}${l?` · fuel ≈ ${money(fuel(l.km,legCur(ni)).cost,legCur(ni))}`:""}</p></div><a class="go" href="${dir(w.pre?a.name:null,b.name)}" target="_blank" rel="noopener" aria-label="${w.pre?`Directions from ${esc(a.name)}`:"Directions from where you are"} to ${esc(b.name)} in ${NAVN[PR.nav]}">${l?hrs(l.h).replace(/m$/,""):"Go"}<span>${l?dist(l.km):"Maps"}</span></a></div>`}
   else if(w.post)nx=`<div class="next"><div><small>Trip complete</small><h2>Welcome back</h2><p>${T.stops.length} stops, ${dist(km)}</p></div></div>`;
   $("next").innerHTML=nx;renderYou();
   /* list */
@@ -641,7 +646,7 @@ function render(){if(empty())return renderEmpty();$("bal").hidden=false;const r=
       ${aiErr&&aiErr.j===j?`<p class="hint">${esc(aiErr.msg)}</p>`:""}
       ${near.length?`<h4>Worth a detour</h4>${near.map(x=>`<div class="det">${PEAK}<div><b>${esc(x[0])}</b><small>${esc(x[1])} · ${esc(x[2])}</small></div><button data-add="${esc(x[0])}" data-after="${j}">Add</button></div>`).join("")}`:""}
       ${CAN_FETCH?fcHTML(j)+resHTML(s,j,todo):""}
-      ${n?"":"<!--"}<div class="stay"><a class="s1" href="${hwUrl(s)}" target="_blank" rel="noopener">Hostels<small>Hostelworld</small></a><a class="s2" href="${bkUrl(s,ci,co)}" target="_blank" rel="noopener">Hotels 8+<small>Booking</small></a><a class="s3" href="https://www.google.com/maps/search/${encodeURIComponent("hotels in "+s.name)}" target="_blank" rel="noopener">Nearby<small>Maps</small></a></div>${n?"":"-->"}</div></div>`});
+      ${n?"":"<!--"}<div class="stay"><a class="s1" href="${hwUrl(s)}" target="_blank" rel="noopener">Hostels<small>Hostelworld</small></a><a class="s2" href="${bkUrl(s,ci,co)}" target="_blank" rel="noopener">Hotels 8+<small>Booking</small></a><a class="s3" href="${mapq("hotels in "+s.name)}" target="_blank" rel="noopener">Nearby<small>Maps</small></a></div>${n?"":"-->"}</div></div>`});
   const last=r[r.length-1];h+=`<div class="end"><span class="sqx"></span><span>${esc(last.name)}<br><i>Arrive ${nice(add(T.start,used))}</i></span><button class="cbtn sm${T.homeDone?" on":""}" data-c="home">${T.homeDone?`${TICK} Home`:"Mark arrived"}</button></div>`;
   $("plan").innerHTML=h;
   /* progress */
