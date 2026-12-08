@@ -72,6 +72,9 @@ ul{margin:0;padding:0;list-style:none}
 .todo input{appearance:none;width:20px;height:20px;flex:none;margin:1px 0 0;border:2px solid var(--mut);border-radius:calc(var(--r) / 2);display:grid;place-items:center;cursor:pointer}
 .todo input:checked{background:var(--acc);border-color:var(--acc)}
 .todo input:checked::after{content:"";width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.todo li{align-items:flex-start}.todo li>span{flex:1;min-width:0}
+.keep{flex:none;display:inline-flex;align-items:center;gap:4px;margin-top:-4px;border:1px solid var(--line);background:none;border-radius:999px;padding:0 10px;min-height:34px;font:inherit;font-size:12px;font-weight:700;color:var(--mut);cursor:pointer}
+.keep.on{background:var(--acc);border-color:var(--acc);color:#1a0e0a}.keep svg{flex:none}
 .todo li.done span{text-decoration:line-through;color:var(--mut)}
 .det{display:flex;gap:10px;align-items:center;padding:10px 12px;margin-top:8px;background:var(--soft);border-radius:var(--r)}
 .det svg{flex:none}
@@ -276,7 +279,7 @@ let done={};try{done=JSON.parse(localStorage.getItem("rtp.done"))||{}}catch(e){}
 let pref="auto";try{pref=localStorage.getItem("rtp.theme")||"auto"}catch(e){}
 let openI=null,db=null,uid=null,saveT,sample=null;
 const CAN_FETCH=/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
-const showAll=new Set(),fresh=new Set();let busy=-1,aiErr=null,qStep=0,draft=null;
+const shown=new Map(),fresh=new Set();let busy=-1,aiErr=null,qStep=0,draft=null;
 const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 /* profile: one per device, used for every trip */
 const FX={USD:1,EUR:.92,GBP:.79,CAD:1.37,AUD:1.52,NZD:1.66,JPY:150,CNY:7.2,INR:84,MXN:18,BRL:5.5,CHF:.88,SEK:10.5,NOK:10.8,DKK:6.9,PLN:4,CZK:23,HUF:365,ISK:138,ZAR:18.5,SGD:1.34,HKD:7.8,THB:35,KRW:1380,IDR:15800,PHP:57,VND:25000,MYR:4.5,TRY:34,AED:3.67,ILS:3.7,CLP:950,COP:4100,PEN:3.75,MAD:10,EGP:48};
@@ -363,14 +366,14 @@ $("addp").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)
   if(a==="open"){addOpen=true;renderAdd();$("apName").focus()}else if(a==="cancel"){addOpen=false;$("addp").innerHTML="";renderAdd()}else if(a==="go")addPlace()});
 $("addp").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="apName"){e.preventDefault();addPlace()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("quiz").hidden)closeQuiz()});
-async function moreIdeas(j){const s=T.stops[j],K=kb(s.name)||{},cur=s.todo||K.todo||[];busy=j;aiErr=null;render();
+async function moreIdeas(j,skip=[]){const s=T.stops[j],K=kb(s.name)||{},cur=s.todo||K.todo||[];busy=j;aiErr=null;render();
   try{const res=await sample.json(`You are a well-travelled local guide. Suggest 5 MORE specific things to do in or right around ${s.name}, for someone staying ${s.nights||1} night(s) in ${pd(sched()[j].ci).toLocaleDateString("en",{month:"long"})}.
 Traveller: ${prefText()}.
-Do not repeat or rephrase any of these: ${JSON.stringify(cur)}.
+Do not repeat or rephrase any of these: ${JSON.stringify([...cur,...skip])}.
 Each item: one line, real named places or experiences, with a short practical tip. Reply with JSON only: {"todo":[string,string,string,string,string]}`,{modelTier:"default"});
     const nw=(Array.isArray(res?.todo)?res.todo:[]).map(String).map(x=>x.trim()).filter(x=>x&&!cur.includes(x)).slice(0,6);
-    if(!nw.length)throw{message:"No new ideas came back"};
-    s.todo=[...cur,...nw];nw.forEach(x=>fresh.add(x));showAll.add(j)}
+    if(!nw.length)throw{message:"No new ideas came back"};save();
+    s.todo=[...cur,...nw];nw.forEach(x=>fresh.add(x));shown.set(j,s.todo.length)}
   catch(e){aiErr={j,msg:e&&e.code==="rate_limited"?"Claude's busy, try again in a minute.":"Couldn't get more ideas"+(e&&e.message?": "+e.message:"")}}
   busy=-1;render()}
 async function refreshAll(){if(!sample){render();return}const st=$("bal");busy=-2;render();st.textContent="Claude is re-picking things to do for every stop…";
@@ -420,7 +423,7 @@ async function wvPage(title){const j=await getJSON(WV+"action=query&redirects=1&
   const pg=j.query?.pages?.[0];return!pg||pg.missing||pg.pageprops&&"disambiguation"in pg.pageprops||!pg.extract||pg.extract.length<1500?null:pg}
 const wvSec=(x,h)=>{const m=x.match(new RegExp("\\n== "+h+" ==\\s*\\n([\\s\\S]*?)(?=\\n== [^=]|$)"));return m?m[1]:""};
 function wvItems(sec,max){const out=[];for(const line of sec.split("\n")){const m=line.match(/^\d+ (.+)$/);if(!m)continue;const body=m[1];
-    const name=body.split(/,|\. | \(/)[0].trim();if(name.length<3||name.length>70)continue;
+    const nm=body.match(/^(.+?)(?:, | \(|(?<=[a-z]{3}|[a-z]\))\. )/),name=(nm?nm[1]:body).trim();if(name.length<3||name.length>70||/^[A-Z.]{1,5}$/.test(name))continue;
     let ss=body.slice(name.length).split(/(?<=[a-z0-9)]{2})\. (?=[A-Z])/).slice(1);
     while(ss.length>1&&/\d\s?(AM|PM|am|pm)\b|^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Daily|Every day|Open)/.test(ss[0]))ss.shift();
     let d=ss.join(". ").replace(/\s*\(updated [^)]*\)\.?$/i,"").replace(/\s+/g," ").trim();if(d.length>150)d=d.slice(0,147).replace(/\s\S*$/,"")+"…";
@@ -432,17 +435,40 @@ async function wvFetch(name,p){let pg=await wvPage(name.split(",")[0].trim());
     for(const r of g.query?.geosearch||[]){if(r.title.includes("/"))continue;if(++n>3)break;pg=await wvPage(r.title);if(pg)break}}
   if(!pg)return null;const x=pg.extract,img=pg.thumbnail?.source;
   return{title:pg.title,url:"https://en.wikivoyage.org/wiki/"+encodeURIComponent(pg.title.replace(/ /g,"_")),img:/^https:\/\//.test(img||"")?img:"",
-    intro:wvIntro(x),see:[...wvItems(wvSec(x,"See"),5),...wvItems(wvSec(x,"Do"),4)],eat:wvItems(wvSec(x,"Eat"),3)}}
+    v:2,intro:wvIntro(x),see:[...wvItems(wvSec(x,"See"),20),...wvItems(wvSec(x,"Do"),15)],eat:wvItems(wvSec(x,"Eat"),10)}}
 async function wxFetch(p,ci,co){const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;let a=ci,b=add(ci,Math.max(2,days(ci,co)));let y=0;
   const back=d=>(+d.slice(0,4)-1)+d.slice(4).replace("-02-29","-02-28");
   while(b>=add(today,-6)&&y<5){a=back(a);b=back(b);y++}
   const j=await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${p[0].toFixed(3)}&longitude=${p[1].toFixed(3)}&start_date=${a}&end_date=${b}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`);
   const d=j.daily;if(!d||!d.time?.length)return null;const avg=v=>{const z=v.filter(n=>n!=null);return z.length?z.reduce((s,n)=>s+n,0)/z.length:null};
   return{yr:+a.slice(0,4),hi:avg(d.temperature_2m_max),lo:avg(d.temperature_2m_min),wet:d.precipitation_sum.filter(n=>n>=1).length,n:d.time.length,k:ci+"|"+co}}
+async function researchData(st,j){const k=key(st.name),{ci,co}=sched()[j];
+  if(!ll(st)){const g=await geo(st.name).catch(()=>null);if(g){st.ll=g.ll;st.cc=g.cc;save()}}
+  const p=ll(st);const[wv,wx]=await Promise.all([wvFetch(st.name,p),p?wxFetch(p,ci,co).catch(()=>null):null]);
+  if(!wv&&!wx)throw new Error("none");RES[k]={t:Date.now(),wv:wv||RES[k]?.wv||null,wx};saveRes();return RES[k]}
+const nameOf=t=>String(t).split(" — ")[0].trim().toLowerCase();
+const HRS=/\d\s?(AM|PM|am|pm)\b|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*[\s,–-]|^(Daily|Every day|Open|Closed)\b|\$\d|^Free$/;
+const fmtItem=x=>{const sh=(x.d.split(/(?<=[A-Za-z0-9)]{2})\. (?=[A-Z])/).map(z=>z.trim()).find(z=>z.length>12&&!HRS.test(z))||"").replace(/[.…]+$/,"");return x.n+(sh&&sh.length<=95?" — "+sh:"")};
+function guidePicks(st,cur,dropped,want){const W=RES[key(st.name)]?.wv,have=new Set(cur.map(nameOf)),drop=new Set(dropped.map(nameOf));
+  const pool=[...(W?.see||[]).map(fmtItem),...(W?.eat||[]).map(fmtItem),...(kb(st.name)?.todo||[])].filter((t,i,a)=>!have.has(nameOf(t))&&a.findIndex(u=>nameOf(u)===nameOf(t))===i);
+  return[...pool.filter(t=>!drop.has(nameOf(t))),...pool.filter(t=>drop.has(nameOf(t)))].slice(0,want)}
+/* See more (scratch=false) adds ideas; Refresh (scratch=true) drops everything not kept or done and researches again */
+async function moreTodo(j,scratch){const st=T.stops[j];if(!st||busy>=0)return;let cur=st.todo||kb(st.name)?.todo||[];
+  const kp=new Set(st.keep||[]),isDone=t=>done[key(st.name)+"|"+t.slice(0,40)];let dropped=[];
+  if(scratch){dropped=cur.filter(t=>!kp.has(t)&&!isDone(t));cur=cur.filter(t=>kp.has(t)||isDone(t));st.todo=cur;fresh.clear()}
+  if(!CAN_FETCH){if(sample){shown.set(j,3);return moreIdeas(j,dropped)}return}
+  busy=j;aiErr=null;render();
+  try{if(scratch||RES[key(st.name)]?.wv?.v!==2)await researchData(st,j);
+    let nw=guidePicks(st,cur,dropped,scratch?6:5);
+    if(scratch&&!nw.some(t=>!dropped.map(nameOf).includes(nameOf(t)))&&dropped.length)aiErr={j,msg:`That's everything the travel guide has for ${st.name}: you've seen it all.`};
+    if(!nw.length){if(sample){busy=-1;return moreIdeas(j,dropped)}aiErr={j,msg:`That's everything the travel guide has for ${st.name}.`}}
+    else{st.todo=[...cur,...nw];nw.forEach(x=>fresh.add(x));shown.set(j,scratch?Math.max(3,Math.min(st.todo.length,6)):st.todo.length)}}
+  catch(e){if(scratch&&dropped.length)st.todo=[...cur,...dropped];aiErr={j,msg:navigator.onLine===false?"You're offline. New ideas need a connection.":"Couldn't reach the travel guide just now. Try again in a minute."}}
+  busy=-1;save();render()}
+const PINI='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/></svg>';
+const RFI='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>';
 async function research(j){const st=T.stops[j];if(!st||resBusy>=0)return;const k=key(st.name),{ci,co}=sched()[j];resBusy=j;delete resErr[k];render();
-  try{if(!ll(st)){const g=await geo(st.name).catch(()=>null);if(g){st.ll=g.ll;st.cc=g.cc;save()}}
-    const p=ll(st);const[wv,wx]=await Promise.all([wvFetch(st.name,p),p?wxFetch(p,ci,co).catch(()=>null):null]);
-    if(!wv&&!wx)throw new Error("none");RES[k]={t:Date.now(),wv,wx};saveRes()}
+  try{await researchData(st,j);const cur=st.todo||kb(st.name)?.todo||[];if(!cur.length){const nw=guidePicks(st,[],[],5);if(nw.length){st.todo=nw;save()}}}
   catch(e){resErr[k]=navigator.onLine===false?"You're offline. Research needs a connection.":e.message==="none"?`Couldn't find a travel guide for ${st.name}. Try adding the state or country, like "${st.name}, Spain".`:"Couldn't reach the travel guide just now. Try again in a minute."}
   resBusy=-1;render();if(!$("vPlan").hidden)drawMap()}
 const temp=c=>PR.home==="USD"?Math.round(c*9/5+32)+"°F":Math.round(c)+"°C";
@@ -517,8 +543,7 @@ function resHTML(st,j,todo){const k=key(st.name),R=RES[k],{ci,co}=sched()[j];
   return`<div class="rs"><div class="rc">${W&&W.img?`<img src="${esc(W.img)}" alt="" loading="lazy">`:""}<div class="rb">
     ${W?`<p>${esc(W.intro)}</p>`:""}
     ${X&&X.hi!=null&&!fcWin(ci,co)?`<div class="wx">${WXI}<span>On these dates in ${X.yr}: highs around <b>${temp(X.hi)}</b>, lows <b>${temp(X.lo)}</b>, rain on ${X.wet} of ${X.n} days.</span></div>`:R.wx?`<p class="hint">Dates changed: refresh for weather on the new ones.</p>`:""}
-    ${W&&W.see.length?`<h4>Top sights</h4><ul class="rl">${W.see.map((x,i)=>li(x,i,"see")).join("")}</ul>`:""}
-    ${W&&W.eat.length?`<h4>Where to eat</h4><ul class="rl">${W.eat.map((x,i)=>li(x,i,"eat")).join("")}</ul>`:""}
+    ${W&&(W.see.length||W.eat.length)?`<p class="hint" style="margin:0 0 8px">${W.see.length+W.eat.length} sights and places to eat from the guide feed Things to do: tap See more there.</p>`:""}
     </div><div class="rf"><span>${W?`From <a href="${esc(W.url)}" target="_blank" rel="noopener">Wikivoyage</a> (CC BY-SA)`:"No travel guide found"}${X?" · Weather: Open-Meteo":""}</span><button class="lnk" data-res="${j}" style="font-size:12px">Refresh</button></div></div></div>`}
 function sched(){let cur=T.start;return T.stops.map(s=>{const ci=cur,co=add(cur,s.nights||0);cur=co;return{ci,co}})}
 const legDone=i=>i<=T.stops.length?!!T.stops[i-1]?.complete:!!T.homeDone;
@@ -641,8 +666,11 @@ function render(){if(empty())return renderEmpty();$("bal").hidden=false;const r=
       <label class="curp">Money here <select data-scur="${j}" aria-label="Currency in ${esc(s.name)}">${curOpts(curAt(i))}</select></label>
       <button class="cbtn${s.complete?" on":""}" data-c="${j}">${s.complete?`${TICK} Done · tap to undo`:`Mark ${esc(s.name)} as done`}</button>
       ${why?`<p class="why">${esc(why)}</p>`:""}
-      ${todo.length?`<h4>Things to do</h4><ul class="todo">${(showAll.has(j)?todo:todo.slice(0,3)).map(t=>{const id=key(s.name)+"|"+t.slice(0,40);return`<li class="${done[id]?"done":""}${fresh.has(t)?" new":""}"><input type="checkbox" data-t="${esc(id)}" ${done[id]?"checked":""} aria-label="Done: ${esc(t)}"><span>${esc(t)}</span></li>`}).join("")}</ul>`:`<h4>Things to do</h4><p class="why">No suggestions yet.</p>`}
-      <div class="tact">${todo.length>3?`<button class="more" data-more="${j}" aria-expanded="${showAll.has(j)}">${showAll.has(j)?"See less":`See ${todo.length-3} more`} ${CHEV}</button>`:""}${sample&&(showAll.has(j)||todo.length<=3)?`<button class="more" data-ai="${j}" ${busy===j?"disabled":""}>${busy===j?"Finding more ideas…":"+ More ideas from Claude"}</button>`:""}</div>
+      ${(()=>{const lim=Math.min(todo.length,shown.get(j)||3),kp=new Set(s.keep||[]),grow=CAN_FETCH||!!sample,b=busy===j;
+        const list=todo.length?`<ul class="todo">${todo.slice(0,lim).map((t,ti)=>{const id=key(s.name)+"|"+t.slice(0,40),k=kp.has(t);return`<li class="${done[id]?"done":""}${fresh.has(t)?" new":""}"><input type="checkbox" data-t="${esc(id)}" ${done[id]?"checked":""} aria-label="Done: ${esc(t)}"><span>${esc(t)}</span><button class="keep${k?" on":""}" data-keep="${j}|${ti}" aria-pressed="${k}" aria-label="Keep through a refresh: ${esc(t)}">${PINI}${k?"Kept":"Keep"}</button></li>`}).join("")}</ul>`:`<p class="why">No suggestions yet.</p>`;
+        const more=todo.length>lim?`See ${Math.min(5,todo.length-lim)} more`:"See more";
+        return`<h4>Things to do</h4>${list}<div class="tact">${todo.length>lim||grow?`<button class="more" data-more="${j}" ${b?"disabled":""}>${b?"Researching…":more} ${CHEV}</button>`:""}${lim>3?`<button class="more" data-less="${j}" aria-label="Show fewer things to do">See less <span style="display:inline-flex;transform:rotate(180deg)">${CHEV}</span></button>`:""}${grow&&todo.length?`<button class="more" data-fresh="${j}" ${b?"disabled":""} title="Swap everything you haven't kept or ticked off for new ideas">${RFI} Refresh</button>`:""}</div>`})()}
+
       ${aiErr&&aiErr.j===j?`<p class="hint">${esc(aiErr.msg)}</p>`:""}
       ${near.length?`<h4>Worth a detour</h4>${near.map(x=>`<div class="det">${PEAK}<div><b>${esc(x[0])}</b><small>${esc(x[1])} · ${esc(x[2])}</small></div><button data-add="${esc(x[0])}" data-after="${j}">Add</button></div>`).join("")}`:""}
       ${CAN_FETCH?fcHTML(j)+resHTML(s,j,todo):""}
@@ -671,11 +699,16 @@ $("plan").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)
   if(d.go==="edit"){tab(false);return}
   if(d.go==="car"){tab(false);$("car").scrollIntoView({block:"start",behavior:"smooth"});return}
   if(d.go==="example"){T=structuredClone(SEED);autoNights();openI=null;render();return}
-  if(d.more!==undefined){const j=+d.more;showAll.has(j)?showAll.delete(j):showAll.add(j);render();return}
+  if(d.more!==undefined){const j=+d.more,st=T.stops[j],todo=st.todo||kb(st.name)?.todo||[],lim=Math.min(todo.length,shown.get(j)||3);
+    if(todo.length>lim){shown.set(j,lim+5);render()}else moreTodo(j,false);return}
+  if(d.less!==undefined){shown.set(+d.less,3);render();return}
+  if(d.fresh!==undefined){moreTodo(+d.fresh,true);return}
+  if(d.keep){const[jj,ti]=d.keep.split("|").map(Number),st=T.stops[jj];if(!st.todo)st.todo=[...(kb(st.name)?.todo||[])];const t=st.todo[ti];if(t===undefined)return;
+    const kp=new Set(st.keep||[]);kp.has(t)?kp.delete(t):kp.add(t);st.keep=[...kp].filter(x=>st.todo.includes(x));save();render();return}
   if(d.ai!==undefined){if(busy<0&&sample)moreIdeas(+d.ai);return}
   if(d.res!==undefined){research(+d.res);return}
   if(d.radd){const[jj,g,ii]=d.radd.split("|"),st=T.stops[+jj],W=RES[key(st.name)]?.wv,x=W&&W[g]?.[+ii];if(!x)return;
-    const cur=st.todo||kb(st.name)?.todo||[];const sh=(x.d.split(/(?<=[a-z0-9)]{2})\. /)[0]||"").replace(/[.…]+$/,"");st.todo=[...cur,x.n+(sh&&sh.length<=95?" — "+sh:"")];fresh.add(st.todo[st.todo.length-1]);showAll.add(+jj);save();render();return}
+    const cur=st.todo||kb(st.name)?.todo||[];const sh=(x.d.split(/(?<=[a-z0-9)]{2})\. /)[0]||"").replace(/[.…]+$/,"");st.todo=[...cur,x.n+(sh&&sh.length<=95?" — "+sh:"")];fresh.add(st.todo[st.todo.length-1]);shown.set(+jj,st.todo.length);save();render();return}
   if(d.o!==undefined){openI=+d.o;render();if(openI>=0)$("plan").children[openI]?.scrollIntoView({block:"nearest",behavior:"smooth"})}
   else if(d.c){if(d.c==="home"){T.homeDone=!T.homeDone}else{const j=+d.c,s=T.stops[j];s.complete=!s.complete;if(s.complete){const nx=T.stops.findIndex((x,k)=>k>j&&!x.complete);openI=nx}}render();if(openI>=0)$("plan").children[openI]?.scrollIntoView({block:"nearest",behavior:"smooth"})}
   else if(d.d){const s=T.stops[+d.n];s.nights=Math.max(0,(s.nights||0)+ +d.d);render()}
@@ -701,7 +734,7 @@ function check(){const st=$("status");T.stops=T.stops.filter(s=>s.name.trim());
   if(!T.loop&&!String(T.to||"").trim()){st.textContent="Add a final destination, or tick Finish back at the starting city.";return false}
   if(!T.stops.length){st.textContent="Add at least one stop.";renderEdit();return false}st.textContent="";return true}
 let armed=false;$("reset").onclick=()=>{const b=$("reset");if(!armed){armed=true;b.textContent="Tap again to wipe this trip";setTimeout(()=>{armed=false;b.textContent="Start a new trip"},4000);return}
-  armed=false;b.textContent="Start a new trip";T=structuredClone(BLANK);done={};openI=null;showAll.clear();fresh.clear();save();renderEdit()};
+  armed=false;b.textContent="Start a new trip";T=structuredClone(BLANK);done={};openI=null;shown.clear();fresh.clear();save();renderEdit()};
 $("quick").onclick=async()=>{if(!check())return;if(days(T.start,T.end)<T.stops.length){$("status").textContent="Not enough nights for that many stops: push the end date out or cut a stop.";return}
   const b=$("quick");b.disabled=true;let miss=0;if(CAN_FETCH)miss=await locate().catch(()=>0);b.disabled=false;
   autoNights();openI=null;save();tab(true);if(miss)$("bal").textContent=`Couldn't place ${miss} place${miss>1?"s":""} on the map: check the spelling or add the country, like "Porto, Portugal".`};
