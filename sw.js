@@ -1,5 +1,5 @@
 // Offline shell for Road Trip Planner. Bump V when shipping a new version.
-const V = "rtp-v8";
+const V = "rtp-v9";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 
